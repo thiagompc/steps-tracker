@@ -113,11 +113,17 @@ sync_tokens
   last_used_at     timestamptz
   revoked_at       timestamptz
 
+goal_history                      -- source of truth for past goals (FR-022)
+  user_id          uuid fk users on delete cascade
+  effective_from   date            -- local date in the user's time zone
+  goal             int not null check (1000..100000)
+  pk (user_id, effective_from)    -- a second change on the same day replaces the first
+
 daily_steps
   user_id          uuid fk users on delete cascade
   local_date       date
   steps            int not null check (0..150000)
-  goal             int not null        -- goal in effect on that day
+  goal             int not null        -- always goalForDate(goal_history, local_date), never users.daily_goal
   source           text
   updated_at       timestamptz
   pk (user_id, local_date)
@@ -175,6 +181,9 @@ challenge_participants
 ```
 
 **Domain rules** (in `apps/api/src/domain`, pure and tested functions):
+- `goalForDate(history, date)`: the goal of the latest `goal_history` entry with `effective_from <= date`. Sign-up inserts the first entry, so every date on or after sign-up has a goal. Older dates use the earliest entry.
+- **Ingestion**: the upsert always sets `daily_steps.goal = goalForDate(history, local_date)`. Because the value depends only on the date and the history, resending is harmless and late days get the right historical goal.
+- **Goal change** (`PATCH /api/me`): in one transaction, update `users.daily_goal`, upsert `goal_history (user, today, goal)` and update today's `daily_steps.goal`, if that row exists. Past rows are never touched.
 - `computeStreak(days, today)`: a day counts if `steps >= goal`. Today below the goal doesn't break the streak (it is "at risk"). A missing day breaks it.
 - `evaluateAchievements(stats, days, existing)`: returns only new unlocks and never revokes.
 - `challengeProgress(kind, target, days)`: total, ranking or number of days that hit the target.
@@ -236,7 +245,7 @@ The API responds `426` with a friendly message if the Shortcut version is outdat
 |---|---|---|
 | `notify` | every 15 min | For each user whose local reminder or summary time falls in the window, sends the notification if applicable. Uses `notification_log` to guarantee at most one send of each type per day. Also sends the "sync stopped" warning. |
 | `freeze-challenges` | hourly | Moves the status (`scheduled` → `active` → `finished`) and, 48h after the end, freezes the results and notifies participants. |
-| `purge-accounts` | daily | Permanently deletes accounts whose `deleted_at` is older than 1h. |
+| `purge-accounts` | hourly | Permanently deletes accounts whose `deleted_at` is older than 1h. Worst case from request to removal is ~2h, well within FR-061's 24h. |
 
 ## Security
 

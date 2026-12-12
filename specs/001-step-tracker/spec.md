@@ -164,7 +164,7 @@ The user controls their own account and data.
 **Dashboard and history**
 - **FR-020**: The dashboard MUST show today's steps, goal, percentage, progress ring, current streak and last sync.
 - **FR-021**: History MUST offer week, month and year views, with total, average, best day and days where the goal was hit.
-- **FR-022**: The system MUST store the goal in effect for each day so that goal changes don't alter the past.
+- **FR-022**: The system MUST keep a history of goal changes. The goal for any day is the one in effect at the end of that day (in the user's time zone). Goal changes, resent data and late-arriving days MUST NOT alter the goal of any past day.
 
 **Streaks and achievements**
 - **FR-030**: The system MUST offer the following initial achievement catalog: first sync; first goal hit; 3-, 7-, 30- and 100-day streaks; a 20,000-step day and a 30,000-step day; 100k, 1 million and 5 million lifetime steps; first challenge completed; first challenge won.
@@ -200,7 +200,8 @@ The user controls their own account and data.
 
 - **User**: identity (provider + `sub`), display name, avatar, time zone, current goal, consent acceptance date.
 - **SyncToken**: token hash, creation date, last use, revoked at.
-- **DailySteps**: user, local date, steps, goal in effect, source, received at.
+- **GoalHistory**: user, effective-from date, goal. One entry per day at most; the last change of a day wins.
+- **DailySteps**: user, local date, steps, goal in effect (derived from GoalHistory), source, received at.
 - **Streak** (derived/cached): current streak, longest streak, start date of the current streak.
 - **Achievement / UserAchievement**: achievement catalog and unlocks (date).
 - **PushSubscription**: endpoint, keys, user agent and per-type preferences.

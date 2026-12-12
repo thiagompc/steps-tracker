@@ -34,8 +34,8 @@
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T020 Drizzle schema with `users`, `identities`, `sessions`, `sync_tokens`, `daily_steps` and the first migration (`apps/api/src/db`)
-- [ ] T021 [P] Time-zone date utilities (`today(tz)`, ranges), with tests (`apps/api/src/domain/dates.ts`)
+- [ ] T020 Drizzle schema with `users`, `identities`, `sessions`, `sync_tokens`, `goal_history`, `daily_steps` and the first migration (`apps/api/src/db`)
+- [ ] T021 [P] Time-zone date utilities (`today(tz)`, ranges) and `goalForDate(history, date)`, with tests: date before the first entry, two changes on the same day, change exactly on the date (`apps/api/src/domain/dates.ts`, `apps/api/src/domain/goals.ts`)
 - [ ] T022 Google OIDC sign-in: start, callback, cookie session (`apps/api/src/modules/auth`)
 - [ ] T023 Sign in with Apple: `form_post`, client secret JWT and handling of the name sent only on first sign-in (`apps/api/src/modules/auth`)
 - [ ] T024 [P] Session middleware, `Origin` check, rate limiting and error handler (`apps/api/src/plugins`)
@@ -51,19 +51,19 @@
 ## Phase 3: User Story 1 - Account, connection and today's steps (P1) 🎯 MVP
 
 ### Tests
-- [ ] T030 [P] [US1] Contract tests for `POST /api/ingest/steps`: auth, idempotent upsert, downward correction, limits (422), future dates and rate limit (`apps/api/test/ingest.test.ts`)
-- [ ] T031 [P] [US1] Contract tests for `/api/me`, consent and sync-token (`apps/api/test/me.test.ts`)
+- [ ] T030 [P] [US1] Contract tests for `POST /api/ingest/steps`: auth, idempotent upsert, downward correction, limits (422), future dates, rate limit, resending past days after a goal change keeps their original goal, and a late first-time day gets its historical goal (`apps/api/test/ingest.test.ts`)
+- [ ] T031 [P] [US1] Contract tests for `/api/me`, consent and sync-token; a goal change writes `goal_history`, updates today's row and leaves past rows untouched (`apps/api/test/me.test.ts`)
 - [ ] T032 [P] [US1] E2E: sign-in (mocked OIDC) → consent → token → simulated ingestion → dashboard shows the steps (`apps/web/e2e/onboarding.spec.ts`)
 
 ### Implementation
 - [ ] T033 [US1] `/api/me`, `/api/me/consent` and `/api/me/sync-token` endpoints (`apps/api/src/modules/account`)
-- [ ] T034 [US1] Ingestion with upsert by `(user_id, local_date)`, storing the goal in effect and updating `last_sync_at` (`apps/api/src/modules/ingest`)
+- [ ] T034 [US1] Ingestion with upsert by `(user_id, local_date)`, setting `goal = goalForDate(goal_history, local_date)` (never `users.daily_goal`) and updating `last_sync_at` (`apps/api/src/modules/ingest`)
 - [ ] T035 [US1] `GET /api/steps/today` (`apps/api/src/modules/steps`)
 - [ ] T036 [P] [US1] Landing page + "Add to Home Screen" instructions (detects `display-mode: standalone`) (`apps/web/src/routes/index.tsx`)
 - [ ] T037 [US1] Onboarding: consent terms, token generation and copy, Shortcut tutorial and "Test sync" button (`apps/web/src/routes/onboarding`)
 - [ ] T038 [P] [US1] Accessible `ProgressRing` component (`apps/web/src/components`)
 - [ ] T039 [US1] Dashboard: steps, goal, %, last sync and outdated-data warning (`apps/web/src/routes/dashboard.tsx`)
-- [ ] T040 [US1] Settings: daily goal, time zone, name and avatar (`apps/web/src/routes/settings.tsx`)
+- [ ] T040 [US1] Settings: daily goal, time zone, name and avatar (`apps/web/src/routes/settings.tsx`); the goal change in `PATCH /api/me` follows the goal-change rule in plan.md (transaction over `users`, `goal_history` and today's `daily_steps`)
 - [ ] T041 [US1] Publish the final version of the Shortcut (iCloud link) and document it in `shortcut/README.md`
 - [ ] T042 [US1] Offline cache: service worker + Query Client persistence (`apps/web/src/sw.ts`)
 
@@ -95,7 +95,7 @@
 ## Phase 6: User Story 6 - Account, privacy and data (P3)
 
 - [ ] T070 [P] [US6] Tests: the export contains every entity and the purge leaves no rows for the user (`apps/api/test/account.test.ts`)
-- [ ] T071 [US6] `GET /api/account/export` and `DELETE /api/account` + `purge-accounts` job
+- [ ] T071 [US6] `GET /api/account/export` and `DELETE /api/account` + hourly `purge-accounts` job (Cloud Scheduler entry in Terraform)
 - [ ] T072 [US6] Revoke/rotate the token on the settings screen
 - [ ] T073 [US6] Privacy policy and terms of use pages (depends on FR-062)
 
